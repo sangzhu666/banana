@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini 图像生成工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: flex;
+            min-height: calc(100vh - 40px);
+        }
+
+        .left-panel {
+            width: 400px;
+            background: #f8f9fa;
+            padding: 30px;
+            border-right: 1px solid #e9ecef;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .right-panel {
+            flex: 1;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #4A90E2;
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #6c757d;
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #495057;
+            font-size: 14px;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #4A90E2;
+            box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+            font-family: inherit;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4A90E2, #357ABD);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .btn:disabled {
+            background: #9b9b9b;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .image-upload-area {
+            border: 2px dashed #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            transition: border-color 0.3s ease;
+            cursor: pointer;
+        }
+
+        .image-upload-area:hover {
+            border-color: #4A90E2;
+        }
+
+        .image-upload-area.has-image {
+            border-color: #28a745;
+            background-color: #f8fff8;
+        }
+
+        .image-preview {
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 8px;
+            margin-top: 10px;
+            object-fit: contain;
+            height: auto;
+            width: auto;
+        }
+
+        .upload-text {
+            color: #6c757d;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+
+        .status-area {
+            margin-top: 20px;
+        }
+
+        .status-message {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .status-info {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+
+        .status-success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+
+        .status-error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+
+        .result-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .result-header h2 {
+            color: #495057;
+            font-size: 20px;
+        }
+
+        .image-comparison {
+            display: flex;
+            gap: 20px;
+            flex: 1;
+            min-height: 400px;
+        }
+
+        .image-box {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #f8f9fa;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid #e9ecef;
+            min-width: 0; /* 防止 flex 项目溢出 */
+        }
+
+        .image-box-header {
+            background: #4A90E2;
+            color: white;
+            padding: 12px 20px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .image-box-content {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            position: relative;
+        }
+
+        .image-box img {
+            max-width: 100%;
+            max-height: 100%;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            object-fit: contain;
+            height: auto;
+            width: auto;
+        }
+
+        .placeholder {
+            color: #6c757d;
+            font-style: italic;
+            text-align: center;
+        }
+
+        .debug-panel {
+            margin-top: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .debug-header {
+            background: #495057;
+            color: white;
+            padding: 10px 15px;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .debug-content {
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 15px;
+            background: #ffffff;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            border-top: 1px solid #dee2e6;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #4A90E2;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 响应式设计 */
+        @media screen and (max-width: 1200px) {
+            .container {
+                max-width: 100%;
+                margin: 0 10px;
+            }
+            
+            .left-panel {
+                width: 350px;
+                padding: 20px;
+            }
+            
+            .right-panel {
+                padding: 20px;
+            }
+        }
+
+        @media screen and (max-width: 992px) {
+            body {
+                padding: 10px;
+            }
+            
+            .container {
+                flex-direction: column;
+                margin: 0;
+                border-radius: 12px;
+                min-height: auto;
+            }
+            
+            .left-panel {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid #e9ecef;
+                padding: 20px;
+            }
+            
+            .right-panel {
+                padding: 20px;
+            }
+            
+            .image-comparison {
+                flex-direction: column;
+                min-height: auto;
+                gap: 15px;
+            }
+            
+            .image-box {
+                min-height: 300px;
+            }
+            
+            .header h1 {
+                font-size: 22px;
+            }
+        }
+
+        @media screen and (max-width: 768px) {
+            body {
+                padding: 5px;
+            }
+            
+            .container {
+                border-radius: 8px;
+            }
+            
+            .left-panel,
+            .right-panel {
+                padding: 15px;
+            }
+            
+            .header {
+                margin-bottom: 20px;
+            }
+            
+            .header h1 {
+                font-size: 20px;
+            }
+            
+            .form-group {
+                margin-bottom: 15px;
+            }
+            
+            .form-group input,
+            .form-group textarea,
+            .form-group select {
+                padding: 10px;
+                font-size: 16px; /* 防止 iOS 缩放 */
+                border-radius: 6px;
+            }
+            
+            .form-group textarea {
+                min-height: 100px;
+            }
+            
+            .button-group {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .btn {
+                padding: 14px 20px;
+                font-size: 16px;
+                border-radius: 6px;
+            }
+            
+            .result-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            
+            .result-header h2 {
+                font-size: 18px;
+            }
+            
+            .image-box {
+                min-height: 250px;
+            }
+            
+            .image-box-content {
+                padding: 15px;
+            }
+            
+            .image-upload-area {
+                padding: 20px;
+                min-height: 120px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+            }
+            
+            .upload-text {
+                font-size: 12px;
+                margin-top: 8px;
+            }
+            
+            .status-message {
+                font-size: 14px;
+                padding: 10px;
+            }
+        }
+
+        @media screen and (max-width: 480px) {
+            .left-panel,
+            .right-panel {
+                padding: 12px;
+            }
+            
+            .header h1 {
+                font-size: 18px;
+            }
+            
+            .form-group label {
+                font-size: 13px;
+            }
+            
+            .form-group input,
+            .form-group textarea,
+            .form-group select {
+                padding: 8px;
+                font-size: 16px;
+            }
+            
+            .btn {
+                padding: 12px 16px;
+                font-size: 14px;
+            }
+            
+            .image-upload-area {
+                padding: 15px;
+            }
+            
+            .image-box {
+                min-height: 200px;
+            }
+            
+            .image-box-content {
+                padding: 10px;
+            }
+            
+            .debug-content {
+                font-size: 11px;
+                max-height: 150px;
+            }
+        }
+
+        /* 横屏优化 */
+        @media screen and (max-height: 600px) and (orientation: landscape) {
+            .container {
+                min-height: auto;
+            }
+            
+            .image-comparison {
+                min-height: 250px;
+            }
+            
+            .image-box {
+                min-height: 200px;
+            }
+        }
+
+        /* 高分辨率设备优化 */
+        @media screen and (-webkit-min-device-pixel-ratio: 2) {
+            .image-box img {
+                image-rendering: -webkit-optimize-contrast;
+            }
+        }
+
+        /* 移动端控制面板切换按钮 */
+        .mobile-toggle {
+            display: none;
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            z-index: 1000;
+            background: #4A90E2;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        }
+
+        .mobile-toggle:hover {
+            background: #357ABD;
+            transform: scale(1.05);
+        }
+
+        @media screen and (max-width: 992px) {
+            .mobile-toggle {
+                display: block;
+            }
+            
+            .left-panel {
+                position: fixed;
+                top: 0;
+                left: -100%;
+                width: 320px;
+                height: 100vh;
+                z-index: 999;
+                transition: left 0.3s ease;
+                box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            }
+            
+            .left-panel.show {
+                left: 0;
+            }
+            
+            .container {
+                padding-left: 0;
+            }
+            
+            .overlay {
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                z-index: 998;
+            }
+            
+            .overlay.show {
+                display: block;
+            }
+        }
+
+        .custom-header-group {
+            display: none;
+        }
+
+        .custom-header-group.show {
+            display: block;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 1024px) {
+            .container {
+                flex-direction: column;
+                min-height: auto;
+            }
+            
+            .left-panel {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid #e9ecef;
+            }
+            
+            .image-comparison {
+                flex-direction: column;
+                min-height: auto;
+            }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            
+            .left-panel,
+            .right-panel {
+                padding: 20px;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 移动端控制面板切换按钮 -->
+    <button class="mobile-toggle" id="mobileToggle">☰</button>
+    
+    <!-- 遮罩层 -->
+    <div class="overlay" id="overlay"></div>
+    
+    <div class="container">
+        <!-- 左侧控制面板 -->
+        <div class="left-panel">
+            <div class="header">
+                <h1>🎨 Gemini 图像生成</h1>
+                <p>AI 驱动的图像编辑工具</p>
+            </div>
+
+            <div class="form-group">
+                <label for="apiEndpoint">🔗 API 端点地址</label>
+                <input type="url" id="apiEndpoint" placeholder="https://api.example.com/v1/chat/completions">
+            </div>
+
+            <div class="form-group">
+                <label for="authMethod">🔐 认证方式</label>
+                <select id="authMethod">
+                    <option value="bearer">Bearer Token</option>
+                    <option value="apikey">API Key Header</option>
+                    <option value="query">Query Parameter</option>
+                    <option value="custom">自定义头部</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="apiKey">🔑 API 密钥</label>
+                <input type="password" id="apiKey" placeholder="请输入您的 API 密钥">
+            </div>
+
+            <div class="form-group custom-header-group" id="customHeaderGroup">
+                <label for="customHeader">📝 自定义头部名称</label>
+                <input type="text" id="customHeader" placeholder="例如: Authorization">
+            </div>
+
+            <div class="form-group">
+                <label for="imageUpload">🖼️ 上传图片</label>
+                <div class="image-upload-area" id="imageUploadArea">
+                    <input type="file" id="imageUpload" accept="image/*" style="display: none;">
+                    <div id="uploadContent">
+                        <div>📁 点击选择图片</div>
+                        <div class="upload-text">支持 JPG, PNG, GIF 格式</div>
+                    </div>
+                    <img id="imagePreview" class="image-preview" style="display: none;">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="textPrompt">✨ 编辑指令</label>
+                <textarea id="textPrompt" placeholder="请输入您的编辑指令...">Using the nano-banana model, create a 1/7 scale commercialized figurine of the characters in the picture, in a realistic style, in a real environment. The figurine is placed on a computer desk.</textarea>
+            </div>
+
+            <div class="button-group">
+                <button class="btn btn-secondary" id="testConnectionButton">🔍 测试连接</button>
+                <button class="btn btn-primary" id="generateButton">🚀 生成图像</button>
+            </div>
+
+            <div class="status-area" id="statusArea"></div>
+
+            <div class="debug-panel">
+                <div class="debug-header" id="debugHeader">🔧 调试信息 (点击展开)</div>
+                <div class="debug-content" id="debugContent" style="display: none;">等待请求...</div>
+            </div>
+        </div>
+
+        <!-- 右侧结果展示区 -->
+        <div class="right-panel">
+            <div class="result-area">
+                <div class="result-header">
+                    <h2>📊 生成结果</h2>
+                    <div id="resultStats" style="font-size: 14px; color: #6c757d;"></div>
+                </div>
+
+                <div class="image-comparison">
+                    <div class="image-box">
+                        <div class="image-box-header">📤 原始图片</div>
+                        <div class="image-box-content">
+                            <div class="placeholder" id="originalPlaceholder">
+                                请先上传一张图片
+                            </div>
+                            <img id="originalImage" style="display: none;">
+                        </div>
+                    </div>
+
+                    <div class="image-box">
+                        <div class="image-box-header">✨ 生成图片</div>
+                        <div class="image-box-content">
+                            <div class="placeholder" id="resultPlaceholder">
+                                生成的图片将显示在这里
+                            </div>
+                            <img id="resultImage" style="display: none;">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 获取所有DOM元素
+        const elements = {
+            apiEndpoint: document.getElementById('apiEndpoint'),
+            authMethod: document.getElementById('authMethod'),
+            apiKey: document.getElementById('apiKey'),
+            customHeader: document.getElementById('customHeader'),
+            customHeaderGroup: document.getElementById('customHeaderGroup'),
+            imageUpload: document.getElementById('imageUpload'),
+            imageUploadArea: document.getElementById('imageUploadArea'),
+            uploadContent: document.getElementById('uploadContent'),
+            imagePreview: document.getElementById('imagePreview'),
+            textPrompt: document.getElementById('textPrompt'),
+            testConnectionButton: document.getElementById('testConnectionButton'),
+            generateButton: document.getElementById('generateButton'),
+            statusArea: document.getElementById('statusArea'),
+            debugHeader: document.getElementById('debugHeader'),
+            debugContent: document.getElementById('debugContent'),
+            originalImage: document.getElementById('originalImage'),
+            originalPlaceholder: document.getElementById('originalPlaceholder'),
+            resultImage: document.getElementById('resultImage'),
+            resultPlaceholder: document.getElementById('resultPlaceholder'),
+            resultStats: document.getElementById('resultStats')
+        };
+
+        // 调试面板切换
+        elements.debugHeader.addEventListener('click', () => {
+            const isVisible = elements.debugContent.style.display !== 'none';
+            elements.debugContent.style.display = isVisible ? 'none' : 'block';
+            elements.debugHeader.textContent = isVisible ? '🔧 调试信息 (点击展开)' : '🔧 调试信息 (点击收起)';
+        });
+
+        // 认证方式改变
+        elements.authMethod.addEventListener('change', () => {
+            const isCustom = elements.authMethod.value === 'custom';
+            elements.customHeaderGroup.classList.toggle('show', isCustom);
+        });
+
+        // 图片上传区域点击
+        elements.imageUploadArea.addEventListener('click', () => {
+            elements.imageUpload.click();
+        });
+
+        // 图片上传处理
+        elements.imageUpload.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    // 左侧预览
+                    elements.imagePreview.src = e.target.result;
+                    elements.imagePreview.style.display = 'block';
+                    elements.uploadContent.style.display = 'none';
+                    elements.imageUploadArea.classList.add('has-image');
+                    
+                    // 右侧原始图片
+                    elements.originalImage.src = e.target.result;
+                    elements.originalImage.style.display = 'block';
+                    elements.originalPlaceholder.style.display = 'none';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // 获取请求头部
+        function getHeaders() {
+            const headers = new Headers();
+            headers.append("Content-Type", "application/json");
+            
+            const authMethod = elements.authMethod.value;
+            const apiKey = elements.apiKey.value.trim();
+            
+            switch (authMethod) {
+                case 'bearer':
+                    headers.append("Authorization", `Bearer ${apiKey}`);
+                    break;
+                case 'apikey':
+                    headers.append("x-api-key", apiKey);
+                    break;
+                case 'custom':
+                    const customHeader = elements.customHeader.value.trim();
+                    if (customHeader) {
+                        headers.append(customHeader, apiKey);
+                    }
+                    break;
+            }
+            
+            return headers;
+        }
+
+        // 获取完整URL
+        function getFullUrl() {
+            let url = elements.apiEndpoint.value.trim();
+            
+            if (elements.authMethod.value === 'query') {
+                const separator = url.includes('?') ? '&' : '?';
+                url += `${separator}key=${encodeURIComponent(elements.apiKey.value.trim())}`;
+            }
+            
+            return url;
+        }
+
+        // 文件转Base64
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        // 显示状态消息
+        function showStatus(message, type = 'info', showSpinner = false) {
+            const spinner = showSpinner ? '<span class="loading-spinner"></span>' : '';
+            const statusClass = `status-${type}`;
+            elements.statusArea.innerHTML = `<div class="status-message ${statusClass}">${spinner}${message}</div>`;
+        }
+
+        // 更新调试信息
+        function updateDebugInfo(info) {
+            elements.debugContent.textContent = JSON.stringify(info, null, 2);
+        }
+
+        // 测试连接
+        elements.testConnectionButton.addEventListener('click', async () => {
+            const apiEndpoint = elements.apiEndpoint.value.trim();
+            const apiKey = elements.apiKey.value.trim();
+
+            if (!apiEndpoint || !apiKey) {
+                showStatus('❌ 请填写 API 端点地址和密钥', 'error');
+                return;
+            }
+
+            elements.testConnectionButton.disabled = true;
+            showStatus('🔍 正在测试连接...', 'info', true);
+
+            try {
+                const headers = getHeaders();
+                const url = getFullUrl();
+
+                const testPayload = {
+                    "model": "gemini-2.5-flash-image-preview",
+                    "messages": [{ "role": "user", "content": "Hello, this is a test." }],
+                    "max_tokens": 50
+                };
+
+                updateDebugInfo({
+                    url: url,
+                    headers: Object.fromEntries(headers.entries()),
+                    payload: testPayload
+                });
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(testPayload)
+                });
+
+                const responseText = await response.text();
+                
+                updateDebugInfo({
+                    url: url,
+                    headers: Object.fromEntries(headers.entries()),
+                    payload: testPayload,
+                    response: {
+                        status: response.status,
+                        statusText: response.statusText,
+                        body: responseText.substring(0, 1000)
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${responseText}`);
+                }
+
+                JSON.parse(responseText); // 验证是否为有效JSON
+                showStatus('✅ 连接测试成功！API 可以正常使用', 'success');
+
+            } catch (error) {
+                console.error('Test connection error:', error);
+                showStatus(`❌ 连接测试失败: ${error.message}`, 'error');
+            } finally {
+                elements.testConnectionButton.disabled = false;
+            }
+        });
+
+        // 生成图像
+        elements.generateButton.addEventListener('click', async () => {
+            const apiEndpoint = elements.apiEndpoint.value.trim();
+            const apiKey = elements.apiKey.value.trim();
+            const imageFile = elements.imageUpload.files[0];
+            const textPrompt = elements.textPrompt.value.trim();
+
+            if (!apiEndpoint || !apiKey || !imageFile || !textPrompt) {
+                showStatus('❌ 请填写所有必需字段并上传图片', 'error');
+                return;
+            }
+
+            elements.generateButton.disabled = true;
+            showStatus('🚀 正在生成图像，请稍候...', 'info', true);
+            
+            // 隐藏之前的结果
+            elements.resultImage.style.display = 'none';
+            elements.resultPlaceholder.style.display = 'block';
+            elements.resultPlaceholder.innerHTML = '<span class="loading-spinner"></span>AI 正在创作中...';
+
+            const startTime = Date.now();
+
+            try {
+                const base64DataUrl = await fileToBase64(imageFile);
+                const headers = getHeaders();
+                const url = getFullUrl();
+
+                const payload = {
+                    "model": "gemini-2.5-flash-image-preview",
+                    "group": "gemini",
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": [
+                                { "type": "text", "text": textPrompt },
+                                { "type": "image_url", "image_url": { "url": base64DataUrl } }
+                            ]
+                        }
+                    ],
+                    "stream": false,
+                    "temperature": 0.7,
+                    "top_p": 1,
+                    "max_tokens": 4096,
+                    "frequency_penalty": 0,
+                    "presence_penalty": 0
+                };
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(payload)
+                });
+
+                const responseText = await response.text();
+                const endTime = Date.now();
+                const duration = ((endTime - startTime) / 1000).toFixed(1);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${responseText}`);
+                }
+
+                const resultData = JSON.parse(responseText);
+                
+                updateDebugInfo({
+                    url: url,
+                    response: resultData,
+                    duration: `${duration}s`
+                });
+
+                // 处理结果
+                if (resultData?.choices?.[0]?.message?.content) {
+                    const content = resultData.choices[0].message.content;
+                    const imageRegex = /!\[image\]\(data:image\/[^;]+;base64,([^)]+)\)/g;
+                    const imageMatch = imageRegex.exec(content);
+                    
+                    if (imageMatch) {
+                        const base64Data = imageMatch[1];
+                        const mimeType = content.match(/data:(image\/[^;]+);base64/)[1];
+                        
+                        elements.resultImage.src = `data:${mimeType};base64,${base64Data}`;
+                        elements.resultImage.style.display = 'block';
+                        elements.resultPlaceholder.style.display = 'none';
+                        
+                        elements.resultStats.textContent = `生成时间: ${duration}s | 模型: ${resultData.model || 'Gemini'}`;
+                        showStatus(`✅ 图像生成成功！耗时 ${duration} 秒`, 'success');
+                    } else {
+                        throw new Error('响应中没有找到图像数据');
+                    }
+                } else {
+                    throw new Error('API 返回了无效的数据格式');
+                }
+
+            } catch (error) {
+                console.error('Generate error:', error);
+                showStatus(`❌ 生成失败: ${error.message}`, 'error');
+                elements.resultPlaceholder.innerHTML = '生成失败，请重试';
+                updateDebugInfo({ error: error.message });
+            } finally {
+                elements.generateButton.disabled = false;
+            }
+        });
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            showStatus('👋 欢迎使用 Gemini 图像生成工具！请先配置 API 设置', 'info');
+            
+            // 响应式优化
+            initResponsiveFeatures();
+        });
+
+        // 响应式功能初始化
+        function initResponsiveFeatures() {
+            // 初始化移动端面板切换
+            initMobilePanelToggle();
+            
+            // 处理设备方向变化
+            window.addEventListener('orientationchange', () => {
+                setTimeout(() => {
+                    // 重新计算容器高度
+                    adjustContainerHeight();
+                }, 100);
+            });
+
+            // 处理窗口大小变化
+            window.addEventListener('resize', debounce(() => {
+                adjustContainerHeight();
+                optimizeImageDisplay();
+                handleResponsiveLayout();
+            }, 250));
+
+            // 初始调整
+            adjustContainerHeight();
+            optimizeImageDisplay();
+            handleResponsiveLayout();
+
+            // 移动端触摸优化
+            if (isMobileDevice()) {
+                document.body.style.overflow = 'auto';
+                document.body.style.webkitOverflowScrolling = 'touch';
+                
+                // 防止双击缩放
+                let lastTouchEnd = 0;
+                document.addEventListener('touchend', (event) => {
+                    const now = (new Date()).getTime();
+                    if (now - lastTouchEnd <= 300) {
+                        event.preventDefault();
+                    }
+                    lastTouchEnd = now;
+                }, false);
+            }
+        }
+
+        // 初始化移动端面板切换功能
+        function initMobilePanelToggle() {
+            const mobileToggle = document.getElementById('mobileToggle');
+            const leftPanel = document.querySelector('.left-panel');
+            const overlay = document.getElementById('overlay');
+
+            // 切换按钮点击事件
+            mobileToggle.addEventListener('click', () => {
+                toggleMobilePanel();
+            });
+
+            // 遮罩层点击事件
+            overlay.addEventListener('click', () => {
+                hideMobilePanel();
+            });
+
+            // ESC 键关闭面板
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && leftPanel.classList.contains('show')) {
+                    hideMobilePanel();
+                }
+            });
+        }
+
+        // 切换移动端面板显示
+        function toggleMobilePanel() {
+            const leftPanel = document.querySelector('.left-panel');
+            const overlay = document.getElementById('overlay');
+            const mobileToggle = document.getElementById('mobileToggle');
+
+            if (leftPanel.classList.contains('show')) {
+                hideMobilePanel();
+            } else {
+                leftPanel.classList.add('show');
+                overlay.classList.add('show');
+                mobileToggle.innerHTML = '✕';
+                document.body.style.overflow = 'hidden';
+            }
+        }
+
+        // 隐藏移动端面板
+        function hideMobilePanel() {
+            const leftPanel = document.querySelector('.left-panel');
+            const overlay = document.getElementById('overlay');
+            const mobileToggle = document.getElementById('mobileToggle');
+
+            leftPanel.classList.remove('show');
+            overlay.classList.remove('show');
+            mobileToggle.innerHTML = '☰';
+            document.body.style.overflow = 'auto';
+        }
+
+        // 处理响应式布局变化
+        function handleResponsiveLayout() {
+            const leftPanel = document.querySelector('.left-panel');
+            
+            if (window.innerWidth > 992) {
+                // 桌面端：确保面板显示正常
+                leftPanel.classList.remove('show');
+                document.getElementById('overlay').classList.remove('show');
+                document.body.style.overflow = 'auto';
+                document.getElementById('mobileToggle').innerHTML = '☰';
+            }
+        }
+
+        // 调整容器高度
+        function adjustContainerHeight() {
+            const container = document.querySelector('.container');
+            const windowHeight = window.innerHeight;
+            const bodyPadding = parseInt(window.getComputedStyle(document.body).padding) * 2;
+            
+            if (window.innerWidth <= 992) {
+                // 移动端布局
+                container.style.minHeight = 'auto';
+            } else {
+                // 桌面端布局
+                container.style.minHeight = `${windowHeight - bodyPadding}px`;
+            }
+        }
+
+        // 优化图片显示
+        function optimizeImageDisplay() {
+            const images = document.querySelectorAll('.image-box img');
+            images.forEach(img => {
+                if (img.src && img.src !== '') {
+                    img.onload = () => {
+                        // 确保图片在容器中居中显示
+                        img.style.objectFit = 'contain';
+                    };
+                }
+            });
+        }
+
+        // 检测移动设备
+        function isMobileDevice() {
+            return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+                   window.innerWidth <= 768;
+        }
+
+        // 防抖函数
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+    </script>
+</body>
+</html>
